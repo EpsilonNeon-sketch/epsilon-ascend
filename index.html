@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Epsilon Ascend</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>E</text></svg>">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+        :root {
+            --primary: #db2777;
+            --primary-dark: #be185d;
+            --primary-deeper: #9d174d;
+            --primary-deepest: #831843;
+            --primary-light: #fdf2f8;
+            --primary-100: #fce7f3;
+            --primary-200: #fbcfe8;
+            --primary-300: #f9a8d4;
+            --primary-400: #f472b6;
+            --text-dark: #1a1a2e;
+            --text-body: #374151;
+            --text-muted: #6b7280;
+            --text-light: #9ca3af;
+            --border: rgba(219, 39, 119, 0.12);
+            --border-light: rgba(200, 200, 210, 0.25);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--primary-light);
+            color: var(--text-dark);
+            overflow-x: hidden;
+        }
+
+        .bg-pattern {
+            position: fixed; inset: 0; z-index: -1;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(219, 39, 119, 0.06) 0, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(244, 114, 182, 0.05) 0, transparent 50%),
+                radial-gradient(at 50% 50%, rgba(251, 207, 232, 0.08) 0, transparent 70%);
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-light);
+            box-shadow: 0 4px 24px rgba(219, 39, 119, 0.04), 0 1px 2px rgba(0,0,0,0.03);
+        }
+
+        .input-field {
+            width: 100%; border-radius: .6rem; padding: .8rem 1rem;
+            background: #fff; border: 1.5px solid var(--primary-200);
+            transition: all .25s; font-size: .95rem; font-family: 'Inter', sans-serif; outline: none;
+        }
+        .input-field:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.1);
+        }
+        .input-field::placeholder { color: var(--primary-300); }
+
+        .btn-primary {
+            padding: .65rem 1.5rem; border-radius: .6rem;
+            background: var(--primary); color: #fff;
+            font-size: .9rem; font-weight: 600; border: none; cursor: pointer;
+            transition: all .25s; font-family: 'Inter', sans-serif;
+            display: inline-flex; align-items: center; gap: .4rem;
+        }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(219,39,119,0.3); }
+        .btn-primary:disabled { background: var(--primary-200); color: var(--primary-400); cursor: not-allowed; transform: none; box-shadow: none; }
+
+        .btn-outline {
+            padding: .55rem 1.2rem; border-radius: .6rem; background: transparent;
+            color: var(--primary); font-size: .85rem; font-weight: 600;
+            border: 1.5px solid var(--primary-200); cursor: pointer;
+            transition: all .25s; font-family: 'Inter', sans-serif;
+            display: inline-flex; align-items: center; gap: .35rem;
+        }
+        .btn-outline:hover { border-color: var(--primary); background: var(--primary-light); }
+
+        .btn-danger {
+            padding: .55rem 1.2rem; border-radius: .6rem; background: #fff5f5;
+            color: #dc2626; font-size: .85rem; font-weight: 600;
+            border: 1.5px solid #fecaca; cursor: pointer;
+            transition: all .25s; font-family: 'Inter', sans-serif;
+        }
+        .btn-danger:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
+
+        /* ===== PAGES ===== */
+        .page { display: none; }
+        .page.active { display: block; }
+
+        #authPage {
+            position: fixed; inset: 0; z-index: 200;
+            display: none; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, var(--primary-light) 0%, #fff 50%, var(--primary-100) 100%);
+        }
+        #authPage.active { display: flex; }
+
+        #appWrapper { display: none; }
+        #appWrapper.visible { display: flex; }
+
+        /* ===== SIDEBAR ===== */
+        .sidebar {
+            position: fixed; left: 0; top: 0; height: 100vh; width: 260px;
+            background: rgba(255,255,255,.98); backdrop-filter: blur(20px);
+            border-right: 1px solid var(--border);
+            transition: transform .35s cubic-bezier(.4,0,.2,1);
+            z-index: 100; overflow-y: auto;
+            display: flex; flex-direction: column;
+        }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-thumb { background: var(--primary-200); border-radius: 4px; }
+        .sidebar.closed { transform: translateX(-100%); }
+
+        .main-content {
+            margin-left: 260px;
+            transition: margin-left .35s cubic-bezier(.4,0,.2,1);
+            padding: 2rem 2.5rem; min-height: 100vh; width: calc(100% - 260px);
+        }
+        .main-content.expanded { margin-left: 0; width: 100%; }
+
+        .menu-toggle {
+            position: fixed; top: 1.25rem; left: 1.25rem; z-index: 101;
+            background: var(--primary); border: none; padding: .65rem;
+            border-radius: .6rem; cursor: pointer; transition: all .25s;
+            color: #fff; box-shadow: 0 4px 12px rgba(219,39,119,.25);
+            display: none; align-items: center; justify-content: center;
+        }
+        .menu-toggle:hover { background: var(--primary-dark); transform: scale(1.05); }
+
+        .sidebar-overlay {
+            position: fixed; inset: 0; background: rgba(219,39,119,.08);
+            z-index: 99; display: none; backdrop-filter: blur(2px);
+        }
+        .sidebar-overlay.active { display: block; }
+
+        .nav-btn {
+            display: flex; align-items: center; gap: .75rem; width: 100%;
+            padding: .7rem 1.25rem; border-radius: .6rem;
+            font-size: .9rem; font-weight: 500; border: none;
+            background: transparent; color: var(--text-muted);
+            cursor: pointer; transition: all .2s; text-align: left;
+            font-family: 'Inter', sans-serif;
+        }
+        .nav-btn:hover { background: var(--primary-light); color: var(--primary); }
+        .nav-btn.active-nav {
+            background: var(--primary) !important; color: #fff !important;
+            box-shadow: 0 4px 12px rgba(219,39,119,.25);
+        }
+        .nav-btn.active-nav svg { color: #fff !important; }
+        .nav-btn svg { width: 20px; height: 20px; color: var(--primary-300); flex-shrink: 0; transition: color .2s; }
+        .nav-btn:hover svg { color: var(--primary); }
+
+        /* ===== CARDS ===== */
+        .card {
+            background: #fff; border-radius: 1rem;
+            border: 1px solid var(--border-light);
+            transition: all .3s ease;
+        }
+        .card:hover { box-shadow: 0 8px 24px rgba(219,39,119,.06); }
+
+        .stat-card {
+            background: #fff; border-radius: 1rem;
+            border: 1px solid var(--border-light);
+            padding: 1.25rem; transition: all .3s ease;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(219,39,119,.08); }
+
+        /* ===== HABIT CHECK ===== */
+        .habit-check {
+            width: 32px; height: 32px; border-radius: 50%;
+            border: 2.5px solid var(--primary-200); cursor: pointer;
+            transition: all .25s; display: flex; align-items: center;
+            justify-content: center; flex-shrink: 0; background: #fff;
+        }
+        .habit-check:hover { border-color: var(--primary); transform: scale(1.1); }
+        .habit-check.checked { border-color: transparent; background: var(--primary); color: #fff; transform: scale(1.05); }
+        .habit-check.checked svg { opacity: 1; }
+        .habit-check svg { width: 16px; height: 16px; opacity: 0; transition: opacity .2s; }
+
+        /* ===== WEEK CELL ===== */
+        .week-cell {
+            width: 36px; height: 36px; border-radius: 50%;
+            border: 2px solid var(--primary-100); display: flex;
+            align-items: center; justify-content: center;
+            transition: all .2s; cursor: pointer;
+            font-size: .65rem; font-weight: 700; color: var(--primary-200);
+        }
+        .week-cell.filled { border-color: transparent; color: #fff; }
+        .week-cell.today { border-color: var(--primary); border-width: 2.5px; }
+
+        /* ===== MOOD ===== */
+        .mood-btn {
+            padding: .5rem 1rem; border-radius: 9999px;
+            border: 2px solid #e5e7eb; background: #fff;
+            cursor: pointer; transition: all .2s; font-size: .8rem;
+            font-weight: 600; font-family: 'Inter', sans-serif;
+            display: flex; align-items: center; gap: .35rem;
+        }
+        .mood-btn:hover { transform: translateY(-1px); }
+        .mood-btn.selected { border-color: transparent; color: #fff; transform: scale(1.05); }
+
+        /* ===== FOCUS TIMER ===== */
+        .timer-ring { transition: stroke-dashoffset .5s linear; }
+        .timer-display { font-size: 3.5rem; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text-dark); }
+
+        /* ===== STREAK BADGE ===== */
+        .streak-badge {
+            display: inline-flex; align-items: center; gap: .3rem;
+            padding: .25rem .65rem; border-radius: 9999px;
+            font-size: .72rem; font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--primary-400));
+            color: #fff;
+        }
+
+        /* ===== PROGRESS ===== */
+        .progress-bar { height: 8px; border-radius: 4px; background: var(--primary-100); overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 4px; transition: width .6s cubic-bezier(.4,0,.2,1); background: linear-gradient(90deg, var(--primary), var(--primary-400)); }
+
+        /* ===== MODAL ===== */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(219,39,119,.15);
+            backdrop-filter: blur(6px); z-index: 300;
+            display: none; align-items: center; justify-content: center; padding: 1rem;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background: #fff; border-radius: 1.25rem; max-width: 560px; width: 100%;
+            max-height: 90vh; overflow-y: auto;
+            box-shadow: 0 25px 60px rgba(219,39,119,.15);
+            animation: modalIn .3s cubic-bezier(.4,0,.2,1);
+        }
+        .modal-content::-webkit-scrollbar { width: 6px; }
+        .modal-content::-webkit-scrollbar-thumb { background: var(--primary-200); border-radius: 4px; }
+        @keyframes modalIn { from { opacity: 0; transform: scale(.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+        /* ===== TOAST ===== */
+        .toast {
+            position: fixed; bottom: 2rem; right: 2rem; z-index: 500;
+            padding: 1rem 1.5rem; border-radius: .75rem; color: #fff;
+            font-weight: 500; font-size: .9rem;
+            box-shadow: 0 10px 30px rgba(219,39,119,.25);
+            transform: translateY(120%); transition: transform .4s cubic-bezier(.4,0,.2,1);
+        }
+        .toast.show { transform: translateY(0); }
+        .toast-success { background: var(--primary); }
+        .toast-error { background: #dc2626; }
+
+        /* ===== SETUP BANNER ===== */
+        .setup-banner {
+            background: linear-gradient(90deg, #fef3c7, #fde68a);
+            border-bottom: 1px solid #fbbf24; padding: .75rem 2.5rem;
+            display: none; align-items: center; gap: .75rem;
+            font-size: .85rem; font-weight: 500; color: #92400e;
+        }
+        .setup-banner.visible { display: flex; }
+
+        /* ===== COLOR PICKER ===== */
+        .color-opt {
+            width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+            border: 3px solid transparent; transition: all .2s;
+        }
+        .color-opt:hover { transform: scale(1.15); }
+        .color-opt.selected { border-color: var(--primary-deepest); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary); }
+
+        /* ===== SKELETON ===== */
+        .skeleton {
+            background: linear-gradient(90deg, var(--primary-100) 25%, var(--primary-200) 50%, var(--primary-100) 75%);
+            background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: .5rem;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* ===== JOURNAL ===== */
+        .journal-card { border-left: 4px solid transparent; transition: all .25s; }
+        .journal-card:hover { transform: translateX(4px); box-shadow: 0 8px 24px rgba(219,39,119,.06); }
+
+        /* ===== ANIMATIONS ===== */
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-up { animation: fadeUp .4s cubic-bezier(.4,0,.2,1) both; }
+        @keyframes pulse-pink { 0%, 100% { box-shadow: 0 0 0 0 rgba(219,39,119,.3); } 50% { box-shadow: 0 0 0 8px rgba(219,39,119,0); } }
+
+        /* ===== AI CHAT ===== */
+        .ai-fab {
+            position: fixed; bottom: 1.75rem; right: 1.75rem; z-index: 600;
+            width: 56px; height: 56px; border-radius: 50%;
+            background: var(--primary); border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; color: #fff;
+            box-shadow: 0 12px 40px rgba(219,39,119,.35);
+            transition: all .3s cubic-bezier(.4,0,.2,1);
+        }
+        .ai-fab:hover { transform: scale(1.06) translateY(-2px); background: var(--primary-dark); box-shadow: 0 16px 48px rgba(219,39,119,.4); }
+        .ai-fab.active { transform: rotate(90deg); background: #dc2626; }
+        .ai-fab .fab-pulse {
+            position: absolute; inset: -4px; border-radius: 50%;
+            border: 2px solid rgba(219,39,119,.3); animation: fabPulse 2.5s ease-out infinite;
+        }
+        @keyframes fabPulse { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.4); opacity: 0; } }
+
+        .ai-chat {
+            position: fixed; bottom: 6rem; right: 1.75rem; z-index: 599;
+            width: 400px; max-width: calc(100vw - 2rem); height: 540px;
+            max-height: calc(100vh - 8rem); border-radius: 1.25rem;
+            background: rgba(255,255,255,.98); backdrop-filter: blur(24px);
+            border: 1px solid var(--border);
+            box-shadow: 0 24px 64px rgba(219,39,119,.12);
+            display: flex; flex-direction: column; overflow: hidden;
+            transform: scale(.92) translateY(24px); opacity: 0; pointer-events: none;
+            transition: all .35s cubic-bezier(.4,0,.2,1); transform-origin: bottom right;
+        }
+        .ai-chat.open { transform: scale(1) translateY(0); opacity: 1; pointer-events: all; }
+
+        .ai-chat-header {
+            padding: 1rem 1.25rem; background: var(--primary); color: #fff;
+            display: flex; align-items: center; gap: .75rem;
+        }
+        .ai-chat-header h3 { font-size: .95rem; font-weight: 700; }
+        .ai-chat-header p { font-size: .72rem; color: rgba(255,255,255,.6); margin-top: 2px; display: flex; align-items: center; gap: 5px; }
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #86efac; }
+
+        .ai-chat-messages { flex: 1; overflow-y: auto; padding: 1.25rem; display: flex; flex-direction: column; gap: .75rem; }
+        .ai-msg { display: flex; gap: .6rem; max-width: 85%; animation: msgIn .25s cubic-bezier(.4,0,.2,1); }
+        @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .ai-msg.user { align-self: flex-end; flex-direction: row-reverse; }
+        .ai-msg .msg-bubble { padding: .7rem 1rem; border-radius: 1rem; font-size: .85rem; line-height: 1.55; color: var(--text-dark); }
+        .ai-msg.assistant .msg-bubble { background: var(--primary-light); border-top-left-radius: .25rem; }
+        .ai-msg.user .msg-bubble { background: var(--primary); color: #fff; border-top-right-radius: .25rem; }
+
+        .ai-typing { display: flex; gap: 5px; padding: .5rem .25rem; }
+        .ai-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--primary-300); animation: typeDot 1.2s ease-in-out infinite; }
+        .ai-typing span:nth-child(2) { animation-delay: .15s; }
+        .ai-typing span:nth-child(3) { animation-delay: .3s; }
+        @keyframes typeDot { 0%,60%,100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+        .ai-chat-input { padding: .75rem 1rem; border-top: 1px solid var(--primary-100); display: flex; gap: .5rem; background: #fff; }
+        .ai-chat-input input {
+            flex: 1; border: 1.5px solid var(--primary-200); border-radius: .75rem;
+            padding: .6rem .9rem; font-size: .85rem; outline: none;
+            background: var(--primary-light); transition: all .2s; font-family: 'Inter', sans-serif;
+        }
+        .ai-chat-input input:focus { border-color: var(--primary); background: #fff; }
+        .ai-chat-input input::placeholder { color: var(--primary-300); }
+        .ai-chat-input button {
+            width: 38px; height: 38px; border-radius: .75rem; background: var(--primary);
+            color: #fff; display: flex; align-items: center; justify-content: center;
+            border: none; cursor: pointer; transition: all .2s; flex-shrink: 0;
+        }
+        .ai-chat-input button:hover { background: var(--primary-dark); }
+
+        /* ===== LOADING SCREEN ===== */
+        #loadingScreen {
+            position: fixed; inset: 0; z-index: 250;
+            display: none; align-items: center; justify-content: center;
+            background: var(--primary-light); flex-direction: column; gap: 1.25rem;
+        }
+        #loadingScreen.active { display: flex; }
+        .loader {
+            width: 40px; height: 40px; border-radius: 50%;
+            border: 3px solid var(--primary-200); border-top-color: var(--primary);
+            animation: spin .8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); }
+            .main-content { margin-left: 0 !important; padding: 1.25rem; padding-top: 4.5rem; width: 100% !important; }
+            .menu-toggle { display: flex; }
+            .ai-chat { bottom: 0; right: 0; width: 100%; height: 100%; border-radius: 0; }
+            .setup-banner { padding: .75rem 1.25rem; }
+            .timer-display { font-size: 2.8rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+
+    <!-- Loading Screen -->
+    <div id="loadingScreen">
+        <div class="loader"></div>
+        <p style="font-size:.9rem;font-weight:600;color:var(--primary)">Loading your space...</p>
+    </div>
+
+    <!-- Setup Banner -->
+    <div class="setup-banner" id="setupBanner">
+        <i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0"></i>
+        <span>Database tables not set up yet. Data saved locally. <button onclick="showSetupModal()" style="text-decoration:underline;cursor:pointer;background:none;border:none;font:inherit;color:inherit;font-weight:700">Run Setup SQL</button></span>
+        <button onclick="document.getElementById('setupBanner').classList.remove('visible')" style="margin-left:auto;background:none;border:none;cursor:pointer;color:#92400e"><i data-lucide="x" style="width:16px;height:16px"></i></button>
+    </div>
+
+    <!-- Auth Page -->
+    <div id="authPage" class="active">
+        <div style="width:100%;max-width:420px;padding:1.5rem">
+            <div class="text-center mb-8">
+                <div style="display:inline-flex;align-items:center;justify-content:center;width:68px;height:68px;border-radius:1.1rem;background:var(--primary);margin-bottom:1.25rem;box-shadow:0 12px 32px rgba(219,39,119,.3)">
+                    <i data-lucide="trending-up" style="width:32px;height:32px;color:#fff"></i>
+                </div>
+                <h1 style="font-size:2rem;font-weight:800;letter-spacing:-.03em;color:var(--text-dark)">Epsilon Ascend</h1>
+                <p style="color:var(--text-muted);font-size:.95rem;margin-top:.35rem">Build better habits. Track your growth.</p>
+            </div>
+            <div class="card" style="padding:2rem">
+                <div style="display:flex;gap:0;margin-bottom:1.75rem;background:var(--primary-light);border-radius:.6rem;padding:4px">
+                    <button id="loginTab" onclick="switchAuthTab('login')" style="flex:1;padding:.6rem;border-radius:.5rem;font-size:.85rem;font-weight:600;border:none;cursor:pointer;transition:all .2s;background:#fff;color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,.06);font-family:'Inter',sans-serif">Sign In</button>
+                    <button id="signupTab" onclick="switchAuthTab('signup')" style="flex:1;padding:.6rem;border-radius:.5rem;font-size:.85rem;font-weight:600;border:none;cursor:pointer;transition:all .2s;background:transparent;color:var(--text-muted);font-family:'Inter',sans-serif">Sign Up</button>
+                </div>
+                <div id="loginForm">
+                    <div style="margin-bottom:1rem">
+                        <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Email</label>
+                        <input type="email" id="loginEmail" class="input-field" placeholder="you@example.com">
+                    </div>
+                    <div style="margin-bottom:1.5rem">
+                        <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Password</label>
+                        <input type="password" id="loginPassword" class="input-field" placeholder="Your password">
+                    </div>
+                    <button onclick="handleLogin()" class="btn-primary" style="width:100%;justify-content:center;padding:.8rem" id="loginBtn">Sign In</button>
+                </div>
+                <div id="signupForm" style="display:none">
+                    <div style="margin-bottom:1rem">
+                        <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Full Name</label>
+                        <input type="text" id="signupName" class="input-field" placeholder="Your name">
+                    </div>
+                    <div style="margin-bottom:1rem">
+                        <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Email</label>
+                        <input type="email" id="signupEmail" class="input-field" placeholder="you@example.com">
+                    </div>
+                    <div style="margin-bottom:1.5rem">
+                        <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Password</label>
+                        <input type="password" id="signupPassword" class="input-field" placeholder="Min 6 characters">
+                    </div>
+                    <button onclick="handleSignup()" class="btn-primary" style="width:100%;justify-content:center;padding:.8rem" id="signupBtn">Create Account</button>
+                </div>
+                <p id="authError" style="color:#dc2626;font-size:.82rem;margin-top:1rem;text-align:center;display:none"></p>
+            </div>
+            <p style="text-align:center;font-size:.78rem;color:var(--text-light);margin-top:1.5rem">Your data stays private. Stored securely in your own database.</p>
+        </div>
+    </div>
+
+    <!-- App Wrapper (hidden until auth) -->
+    <div id="appWrapper">
+
+        <!-- Menu Toggle (mobile) -->
+        <button class="menu-toggle" onclick="toggleSidebar()"><i data-lucide="menu" style="width:20px;height:20px"></i></button>
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div style="padding:1.5rem 1.25rem;border-bottom:1px solid var(--primary-100)">
+                <div style="display:flex;align-items:center;gap:.75rem">
+                    <div style="width:40px;height:40px;border-radius:.75rem;background:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 12px rgba(219,39,119,.25)">
+                        <i data-lucide="trending-up" style="width:20px;height:20px;color:#fff"></i>
+                    </div>
+                    <div>
+                        <h2 style="font-size:1.05rem;font-weight:800;letter-spacing:-.02em;color:var(--text-dark)">Epsilon Ascend</h2>
+                        <p style="font-size:.68rem;color:var(--primary);font-weight:600;letter-spacing:.06em">GROW DAILY</p>
+                    </div>
+                </div>
+            </div>
+            <div style="padding:1rem .75rem;flex:1;display:flex;flex-direction:column;gap:.25rem">
+                <button class="nav-btn active-nav" data-page="dashboard" onclick="navigate('dashboard')"><i data-lucide="layout-dashboard"></i>Dashboard</button>
+                <button class="nav-btn" data-page="habits" onclick="navigate('habits')"><i data-lucide="check-circle"></i>Habits</button>
+                <button class="nav-btn" data-page="journal" onclick="navigate('journal')"><i data-lucide="book-open"></i>Journal</button>
+                <button class="nav-btn" data-page="focus" onclick="navigate('focus')"><i data-lucide="timer"></i>Focus</button>
+                <button class="nav-btn" data-page="goals" onclick="navigate('goals')"><i data-lucide="target"></i>Goals</button>
+            </div>
+            <div style="padding:1rem .75rem;border-top:1px solid var(--primary-100)">
+                <div id="sidebarUser" style="display:flex;align-items:center;gap:.75rem;padding:.5rem;margin-bottom:.5rem">
+                    <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--primary-400));display:flex;align-items:center;justify-content:center;color:#fff;font-size:.78rem;font-weight:700;flex-shrink:0" id="sidebarAvatar">?</div>
+                    <div style="min-width:0">
+                        <p style="font-size:.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-dark)" id="sidebarName">Loading...</p>
+                        <p style="font-size:.7rem;color:var(--text-light)" id="sidebarEmail"></p>
+                    </div>
+                </div>
+                <button class="nav-btn" onclick="handleLogout()" style="color:#dc2626"><i data-lucide="log-out" style="color:#dc2626"></i>Sign Out</button>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content" id="mainContent">
+
+            <!-- DASHBOARD -->
+            <section id="dashboardPage" class="page active">
+                <div style="margin-bottom:2rem">
+                    <h1 style="font-size:1.75rem;font-weight:800;letter-spacing:-.02em;color:var(--text-dark)" id="greeting">Good morning</h1>
+                    <p style="color:var(--text-muted);font-size:.95rem;margin-top:.25rem" id="dateDisplay"></p>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:2rem" id="statsGrid">
+                    <div class="stat-card">
+                        <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem">
+                            <div style="width:36px;height:36px;border-radius:.6rem;background:var(--primary-light);display:flex;align-items:center;justify-content:center"><i data-lucide="check-circle" style="width:18px;height:18px;color:var(--primary)"></i></div>
+                            <span style="font-size:.75rem;font-weight:600;color:var(--text-muted)">Today's Habits</span>
+                        </div>
+                        <p style="font-size:1.75rem;font-weight:800;color:var(--text-dark)" id="statHabits">0/0</p>
+                    </div>
+                    <div class="stat-card">
+                        <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem">
+                            <div style="width:36px;height:36px;border-radius:.6rem;background:#fef3c7;display:flex;align-items:center;justify-content:center"><i data-lucide="flame" style="width:18px;height:18px;color:#f59e0b"></i></div>
+                            <span style="font-size:.75rem;font-weight:600;color:var(--text-muted)">Best Streak</span>
+                        </div>
+                        <p style="font-size:1.75rem;font-weight:800;color:var(--text-dark)" id="statStreak">0</p>
+                    </div>
+                    <div class="stat-card">
+                        <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem">
+                            <div style="width:36px;height:36px;border-radius:.6rem;background:#ecfdf5;display:flex;align-items:center;justify-content:center"><i data-lucide="timer" style="width:18px;height:18px;color:#10b981"></i></div>
+                            <span style="font-size:.75rem;font-weight:600;color:var(--text-muted)">Focus Today</span>
+                        </div>
+                        <p style="font-size:1.75rem;font-weight:800;color:var(--text-dark)" id="statFocus">0m</p>
+                    </div>
+                    <div class="stat-card">
+                        <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem">
+                            <div style="width:36px;height:36px;border-radius:.6rem;background:var(--primary-light);display:flex;align-items:center;justify-content:center"><i data-lucide="book-open" style="width:18px;height:18px;color:var(--primary)"></i></div>
+                            <span style="font-size:.75rem;font-weight:600;color:var(--text-muted)">Journal Entries</span>
+                        </div>
+                        <p style="font-size:1.75rem;font-weight:800;color:var(--text-dark)" id="statJournal">0</p>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem" id="dashGrid">
+                    <div class="card" style="padding:1.5rem">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">
+                            <h3 style="font-size:1rem;font-weight:700;color:var(--text-dark)">Today's Habits</h3>
+                            <button class="btn-outline" style="padding:.35rem .75rem;font-size:.75rem" onclick="navigate('habits')">View All</button>
+                        </div>
+                        <div id="dashHabits" style="display:flex;flex-direction:column;gap:.75rem"></div>
+                    </div>
+                    <div class="card" style="padding:1.5rem">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">
+                            <h3 style="font-size:1rem;font-weight:700;color:var(--text-dark)">Recent Journal</h3>
+                            <button class="btn-outline" style="padding:.35rem .75rem;font-size:.75rem" onclick="navigate('journal')">View All</button>
+                        </div>
+                        <div id="dashJournal" style="display:flex;flex-direction:column;gap:.75rem"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- HABITS -->
+            <section id="habitsPage" class="page">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+                    <div><h1 style="font-size:1.75rem;font-weight:800;letter-spacing:-.02em;color:var(--text-dark)">Habits</h1><p style="color:var(--text-muted);font-size:.9rem;margin-top:.2rem">Build consistency, one day at a time</p></div>
+                    <button class="btn-primary" onclick="showHabitModal()"><i data-lucide="plus" style="width:18px;height:18px"></i>New Habit</button>
+                </div>
+                <div class="card" style="padding:1.25rem;margin-bottom:1.5rem">
+                    <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem">
+                        <button onclick="shiftWeek(-1)" class="btn-outline" style="padding:.35rem .5rem"><i data-lucide="chevron-left" style="width:16px;height:16px"></i></button>
+                        <span style="font-size:.85rem;font-weight:600;min-width:180px;text-align:center;color:var(--text-dark)" id="weekLabel">This Week</span>
+                        <button onclick="shiftWeek(1)" class="btn-outline" style="padding:.35rem .5rem"><i data-lucide="chevron-right" style="width:16px;height:16px"></i></button>
+                    </div>
+                    <div id="weekView" style="overflow-x:auto"></div>
+                </div>
+                <div id="habitsList" style="display:flex;flex-direction:column;gap:.75rem"></div>
+                <div id="habitsEmpty" style="display:none;text-align:center;padding:4rem 2rem">
+                    <div style="width:64px;height:64px;border-radius:50%;background:var(--primary-light);display:inline-flex;align-items:center;justify-content:center;margin-bottom:1rem"><i data-lucide="check-circle" style="width:28px;height:28px;color:var(--primary-300)"></i></div>
+                    <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:.5rem;color:var(--text-dark)">No habits yet</h3>
+                    <p style="color:var(--text-muted);font-size:.9rem;margin-bottom:1.5rem">Start building positive routines by adding your first habit.</p>
+                    <button class="btn-primary" onclick="showHabitModal()"><i data-lucide="plus" style="width:18px;height:18px"></i>Create First Habit</button>
+                </div>
+            </section>
+
+            <!-- JOURNAL -->
+            <section id="journalPage" class="page">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+                    <div><h1 style="font-size:1.75rem;font-weight:800;letter-spacing:-.02em;color:var(--text-dark)">Journal</h1><p style="color:var(--text-muted);font-size:.9rem;margin-top:.2rem">Reflect on your day, track your mood</p></div>
+                </div>
+                <div class="card" style="padding:1.5rem;margin-bottom:1.5rem">
+                    <h3 style="font-size:.95rem;font-weight:700;margin-bottom:1rem;color:var(--text-dark)">How are you feeling?</h3>
+                    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem" id="moodPicker">
+                        <button class="mood-btn" data-mood="amazing" onclick="selectMood('amazing')" style="color:#10b981;border-color:#10b981">Amazing</button>
+                        <button class="mood-btn" data-mood="good" onclick="selectMood('good')" style="color:#2563eb;border-color:#2563eb">Good</button>
+                        <button class="mood-btn selected" data-mood="okay" onclick="selectMood('okay')" style="background:var(--primary);color:#fff;border-color:transparent">Okay</button>
+                        <button class="mood-btn" data-mood="low" onclick="selectMood('low')" style="color:#ea580c;border-color:#ea580c">Low</button>
+                        <button class="mood-btn" data-mood="bad" onclick="selectMood('bad')" style="color:#dc2626;border-color:#dc2626">Bad</button>
+                    </div>
+                    <textarea id="journalInput" class="input-field" rows="4" placeholder="What's on your mind today?" style="resize:vertical"></textarea>
+                    <div style="display:flex;justify-content:flex-end;margin-top:.75rem">
+                        <button class="btn-primary" onclick="saveJournalEntry()"><i data-lucide="save" style="width:16px;height:16px"></i>Save Entry</button>
+                    </div>
+                </div>
+                <div id="journalList" style="display:flex;flex-direction:column;gap:.75rem"></div>
+                <div id="journalEmpty" style="display:none;text-align:center;padding:4rem 2rem">
+                    <div style="width:64px;height:64px;border-radius:50%;background:var(--primary-light);display:inline-flex;align-items:center;justify-content:center;margin-bottom:1rem"><i data-lucide="book-open" style="width:28px;height:28px;color:var(--primary-300)"></i></div>
+                    <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:.5rem;color:var(--text-dark)">Your journal is empty</h3>
+                    <p style="color:var(--text-muted);font-size:.9rem">Write your first entry above to start reflecting on your days.</p>
+                </div>
+            </section>
+
+            <!-- FOCUS -->
+            <section id="focusPage" class="page">
+                <div style="margin-bottom:2rem"><h1 style="font-size:1.75rem;font-weight:800;letter-spacing:-.02em;color:var(--text-dark)">Focus Timer</h1><p style="color:var(--text-muted);font-size:.9rem;margin-top:.2rem">Pomodoro technique for deep work sessions</p></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem" id="focusGrid">
+                    <div class="card" style="padding:2.5rem;display:flex;flex-direction:column;align-items:center">
+                        <div style="position:relative;width:220px;height:220px;margin-bottom:1.5rem">
+                            <svg width="220" height="220" style="transform:rotate(-90deg)">
+                                <circle cx="110" cy="110" r="100" fill="none" stroke="var(--primary-100)" stroke-width="8"/>
+                                <circle id="timerRing" cx="110" cy="110" r="100" fill="none" stroke="var(--primary)" stroke-width="8" stroke-linecap="round" class="timer-ring" stroke-dasharray="628.32" stroke-dashoffset="0"/>
+                            </svg>
+                            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+                                <span class="timer-display" id="timerDisplay">25:00</span>
+                                <span style="font-size:.75rem;color:var(--text-muted);font-weight:500" id="timerLabel">Focus Session</span>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:.5rem;margin-bottom:1.25rem">
+                            <button onclick="setTimerDuration(15)" class="btn-outline" style="padding:.4rem .85rem;font-size:.78rem" id="dur15">15m</button>
+                            <button onclick="setTimerDuration(25)" class="btn-outline" style="padding:.4rem .85rem;font-size:.78rem;background:var(--primary);color:#fff;border-color:var(--primary)" id="dur25">25m</button>
+                            <button onclick="setTimerDuration(45)" class="btn-outline" style="padding:.4rem .85rem;font-size:.78rem" id="dur45">45m</button>
+                            <button onclick="setTimerDuration(60)" class="btn-outline" style="padding:.4rem .85rem;font-size:.78rem" id="dur60">60m</button>
+                        </div>
+                        <input type="text" id="focusTask" class="input-field" placeholder="What are you working on?" style="text-align:center;margin-bottom:1rem">
+                        <div style="display:flex;gap:.75rem">
+                            <button class="btn-primary" id="timerStartBtn" onclick="toggleTimer()" style="padding:.7rem 2rem"><i data-lucide="play" style="width:18px;height:18px"></i>Start</button>
+                            <button class="btn-outline" onclick="resetTimer()" style="padding:.7rem 1.5rem"><i data-lucide="rotate-ccw" style="width:16px;height:16px"></i>Reset</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card" style="padding:1.5rem;margin-bottom:1rem">
+                            <h3 style="font-size:.95rem;font-weight:700;margin-bottom:1rem;color:var(--text-dark)">Today's Sessions</h3>
+                            <div id="todaySessions" style="display:flex;flex-direction:column;gap:.5rem"></div>
+                            <div id="sessionsEmpty" style="text-align:center;padding:2rem 0;color:var(--text-muted);font-size:.85rem">No sessions yet. Start focusing!</div>
+                        </div>
+                        <div class="card" style="padding:1.5rem">
+                            <h3 style="font-size:.95rem;font-weight:700;margin-bottom:.75rem;color:var(--text-dark)">Total Focus Time</h3>
+                            <p style="font-size:2rem;font-weight:800;color:var(--text-dark)" id="totalFocusTime">0m</p>
+                            <p style="font-size:.8rem;color:var(--text-muted)" id="totalSessions">0 sessions completed</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- GOALS -->
+            <section id="goalsPage" class="page">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+                    <div><h1 style="font-size:1.75rem;font-weight:800;letter-spacing:-.02em;color:var(--text-dark)">Goals</h1><p style="color:var(--text-muted);font-size:.9rem;margin-top:.2rem">Set targets, track your progress</p></div>
+                    <button class="btn-primary" onclick="showGoalModal()"><i data-lucide="plus" style="width:18px;height:18px"></i>New Goal</button>
+                </div>
+                <div id="goalsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1rem"></div>
+                <div id="goalsEmpty" style="display:none;text-align:center;padding:4rem 2rem">
+                    <div style="width:64px;height:64px;border-radius:50%;background:var(--primary-light);display:inline-flex;align-items:center;justify-content:center;margin-bottom:1rem"><i data-lucide="target" style="width:28px;height:28px;color:var(--primary-300)"></i></div>
+                    <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:.5rem;color:var(--text-dark)">No goals yet</h3>
+                    <p style="color:var(--text-muted);font-size:.9rem;margin-bottom:1.5rem">Define what you want to achieve and start making progress.</p>
+                    <button class="btn-primary" onclick="showGoalModal()"><i data-lucide="plus" style="width:18px;height:18px"></i>Set First Goal</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Habit Modal -->
+    <div class="modal-overlay" id="habitModal">
+        <div class="modal-content" style="padding:2rem">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+                <h2 style="font-size:1.2rem;font-weight:700;color:var(--text-dark)" id="habitModalTitle">New Habit</h2>
+                <button onclick="closeModal('habitModal')" style="background:none;border:none;cursor:pointer;color:var(--text-muted)"><i data-lucide="x" style="width:20px;height:20px"></i></button>
+            </div>
+            <div style="margin-bottom:1rem">
+                <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Habit Name</label>
+                <input type="text" id="habitNameInput" class="input-field" placeholder="e.g. Morning meditation">
+            </div>
+            <div style="margin-bottom:1.5rem">
+                <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.5rem">Color</label>
+                <div style="display:flex;gap:.5rem;flex-wrap:wrap" id="colorPicker"></div>
+            </div>
+            <div style="display:flex;gap:.75rem;justify-content:flex-end">
+                <button class="btn-outline" onclick="closeModal('habitModal')">Cancel</button>
+                <button class="btn-primary" id="habitSaveBtn" onclick="saveHabit()">Save Habit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Goal Modal -->
+    <div class="modal-overlay" id="goalModal">
+        <div class="modal-content" style="padding:2rem">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+                <h2 style="font-size:1.2rem;font-weight:700;color:var(--text-dark)">New Goal</h2>
+                <button onclick="closeModal('goalModal')" style="background:none;border:none;cursor:pointer;color:var(--text-muted)"><i data-lucide="x" style="width:20px;height:20px"></i></button>
+            </div>
+            <div style="margin-bottom:1rem">
+                <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Goal Title</label>
+                <input type="text" id="goalTitleInput" class="input-field" placeholder="e.g. Read 24 books this year">
+            </div>
+            <div style="margin-bottom:1rem">
+                <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Description (optional)</label>
+                <textarea id="goalDescInput" class="input-field" rows="2" placeholder="Why is this important to you?" style="resize:vertical"></textarea>
+            </div>
+            <div style="margin-bottom:1.5rem">
+                <label style="font-size:.8rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:.4rem">Target Date (optional)</label>
+                <input type="date" id="goalDateInput" class="input-field">
+            </div>
+            <div style="display:flex;gap:.75rem;justify-content:flex-end">
+                <button class="btn-outline" onclick="closeModal('goalModal')">Cancel</button>
+                <button class="btn-primary" onclick="saveGoal()">Create Goal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Setup SQL Modal -->
+    <div class="modal-overlay" id="setupModal">
+        <div class="modal-content" style="padding:2rem;max-width:680px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+                <h2 style="font-size:1.2rem;font-weight:700;color:var(--text-dark)">Database Setup</h2>
+                <button onclick="closeModal('setupModal')" style="background:none;border:none;cursor:pointer;color:var(--text-muted)"><i data-lucide="x" style="width:20px;height:20px"></i></button>
+            </div>
+            <div style="background:var(--primary-light);border-radius:.75rem;padding:1.25rem;margin-bottom:1.25rem;border:1px solid var(--primary-200)">
+                <ol style="font-size:.85rem;color:var(--text-body);line-height:1.8;padding-left:1.25rem">
+                    <li>Go to your <strong>Supabase Dashboard</strong></li>
+                    <li>Click <strong>SQL Editor</strong> in the left sidebar</li>
+                    <li>Click <strong>New Query</strong></li>
+                    <li>Paste the SQL below</li>
+                    <li>Click <strong>Run</strong> (or press Ctrl+Enter)</li>
+                    <li>Refresh this page — the banner will disappear</li>
+                </ol>
+            </div>
+            <pre style="background:var(--text-dark);color:#fce7f3;padding:1.25rem;border-radius:.75rem;font-size:.72rem;overflow-x:auto;line-height:1.6;max-height:300px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace" id="sqlCode"></pre>
+            <div style="display:flex;justify-content:flex-end;margin-top:1rem">
+                <button class="btn-primary" onclick="copySQL()"><i data-lucide="copy" style="width:16px;height:16px"></i>Copy SQL</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Chat Widget -->
+    <button class="ai-fab" id="aiFab" onclick="toggleAIChat()" style="display:none"><span class="fab-pulse"></span><i data-lucide="message-circle" style="width:24px;height:24px"></i></button>
+    <div class="ai-chat" id="aiChat">
+        <div class="ai-chat-header">
+            <div style="width:36px;height:36px;border-radius:.75rem;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i data-lucide="sparkles" style="width:18px;height:18px;color:#fde68a"></i></div>
+            <div><h3>Epsilon Coach</h3><p><span class="status-dot"></span>Ready to help</p></div>
+        </div>
+        <div class="ai-chat-messages" id="aiMessages">
+            <div class="ai-msg assistant"><div class="msg-bubble">Hey! I'm your productivity coach. Ask me about building habits, staying focused, or just tell me how your day is going.</div></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:.35rem;padding:0 1rem .5rem" id="aiSuggestions">
+            <button onclick="aiSend('How do I build a new habit?')" style="padding:.3rem .65rem;border-radius:9999px;font-size:.7rem;font-weight:600;border:1.5px solid var(--primary-200);background:#fff;color:var(--primary);cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif">How to build habits?</button>
+            <button onclick="aiSend('I feel unmotivated today')" style="padding:.3rem .65rem;border-radius:9999px;font-size:.7rem;font-weight:600;border:1.5px solid var(--primary-200);background:#fff;color:var(--primary);cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif">Feeling unmotivated</button>
+            <button onclick="aiSend('Tips for better focus')" style="padding:.3rem .65rem;border-radius:9999px;font-size:.7rem;font-weight:600;border:1.5px solid var(--primary-200);background:#fff;color:var(--primary);cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif">Focus tips</button>
+        </div>
+        <div class="ai-chat-input">
+            <input type="text" id="aiInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter')aiSend()">
+            <button onclick="aiSend()"><i data-lucide="send" style="width:16px;height:16px"></i></button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast toast-success" id="toast"></div>
+
+    <script>
+    // ===== SUPABASE =====
+    const { createClient } = supabase;
+    const supabaseClient = createClient('https://gfsqzkyviivhvyqadpeg.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdmc3F6a3l2aWl2aHZ5cWFkcGVnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0NDI0NDQsImV4cCI6MjA4NjAxODQ0NH0.MwC6dMZKFZMyklCJKqr4DPek8dxR-EswBZSd1L_AkMA', {
+        auth: { persistSession: true, storageKey: 'epsilon-ascend-auth' }
+    });
+
+    // ===== STATE =====
+    let currentUser = null;
+    let dbReady = false;
+    let habits = [];
+    let habitLogs = [];
+    let journalEntries = [];
+    let goals = [];
+    let focusSessions = [];
+    let selectedMood = 'okay';
+    let selectedColor = '#db2777';
+    let weekOffset = 0;
+    let editingHabitId = null;
+    let timerDuration = 25 * 60;
+    let timerRemaining = 25 * 60;
+    let timerRunning = false;
+    let timerInterval = null;
+
+    const HABIT_COLORS = ['#db2777','#ec4899','#8b5cf6','#6366f1','#0891b2','#10b981','#f59e0b','#ea580c'];
+    const MOOD_COLORS = { amazing:'#10b981', good:'#2563eb', okay:'#db2777', low:'#ea580c', bad:'#dc2626' };
+    const MOOD_LABELS = { amazing:'Amazing', good:'Good', okay:'Okay', low:'Low', bad:'Bad' };
+
+    // ===== LOCAL STORAGE FALLBACK =====
+    function lsGet(k){ try{ return JSON.parse(localStorage.getItem('ea_'+k)); }catch(e){ return null; } }
+    function lsSet(k,v){ localStorage.setItem('ea_'+k, JSON.stringify(v)); }
+    function lsKey(t){ return t+'_'+(currentUser?.id||'anon'); }
+
+    // ===== TOAST =====
+    function showToast(msg, type='success'){
+        const t=document.getElementById('toast');
+        t.textContent=msg; t.className='toast toast-'+type+' show';
+        setTimeout(()=>t.classList.remove('show'),3000);
+    }
+
+    // ===== MODAL =====
+    function openModal(id){ document.getElementById(id).classList.add('active'); lucide.createIcons(); }
+    function closeModal(id){ document.getElementById(id).classList.remove('active'); editingHabitId=null; }
+
+    // ===== AUTH =====
+    function switchAuthTab(tab){
+        document.getElementById('loginForm').style.display = tab==='login'?'block':'none';
+        document.getElementById('signupForm').style.display = tab==='signup'?'block':'none';
+        const active = 'flex:1;padding:.6rem;border-radius:.5rem;font-size:.85rem;font-weight:600;border:none;cursor:pointer;transition:all .2s;font-family:Inter,sans-serif;';
+        const inactive = active + 'background:transparent;color:var(--text-muted);';
+        const on = active + 'background:#fff;color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,.06);';
+        document.getElementById('loginTab').style.cssText = tab==='login'?on:inactive;
+        document.getElementById('signupTab').style.cssText = tab==='signup'?on:inactive;
+        document.getElementById('authError').style.display='none';
+    }
+
+    async function handleLogin(){
+        const email=document.getElementById('loginEmail').value.trim();
+        const pass=document.getElementById('loginPassword').value;
+        if(!email||!pass) return showAuthError('Please fill in all fields');
+        const btn=document.getElementById('loginBtn'); btn.disabled=true; btn.textContent='Signing in...';
+        const {data,error}=await supabaseClient.auth.signInWithPassword({email,password:pass});
+        btn.disabled=false; btn.textContent='Sign In';
+        if(error) return showAuthError(error.message);
+    }
+
+    async function handleSignup(){
+        const name=document.getElementById('signupName').value.trim();
+        const email=document.getElementById('signupEmail').value.trim();
+        const pass=document.getElementById('signupPassword').value;
+        if(!name||!email||!pass) return showAuthError('Please fill in all fields');
+        if(pass.length<6) return showAuthError('Password must be at least 6 characters');
+        const btn=document.getElementById('signupBtn'); btn.disabled=true; btn.textContent='Creating account...';
+        const {data,error}=await supabaseClient.auth.signUp({email,password:pass,options:{data:{full_name:name}}});
+        btn.disabled=false; btn.textContent='Create Account';
+        if(error) return showAuthError(error.message);
+        showToast('Account created! Check your email to verify.');
+    }
+
+    function showAuthError(msg){
+        const el=document.getElementById('authError'); el.textContent=msg; el.style.display='block';
+    }
+
+    async function handleLogout(){
+        if(timerRunning){ clearInterval(timerInterval); timerRunning=false; }
+        await supabaseClient.auth.signOut();
+        currentUser=null; habits=[]; habitLogs=[]; journalEntries=[]; goals=[]; focusSessions=[];
+        document.getElementById('authPage').classList.add('active');
+        document.getElementById('appWrapper').classList.remove('visible');
+        document.getElementById('aiFab').style.display='none';
+        document.getElementById('loadingScreen').classList.remove('active');
+    }
+
+    // ===== DB CHECK =====
+    async function checkDB(){
+        try{
+            const {data,error}=await supabaseClient.from('habits').select('id').limit(1);
+            if(error && (error.code==='42P01'||error.code==='42501')){ dbReady=false; document.getElementById('setupBanner').classList.add('visible'); }
+            else { dbReady=true; document.getElementById('setupBanner').classList.remove('visible'); }
+        }catch(e){ dbReady=false; document.getElementById('setupBanner').classList.add('visible'); }
+    }
+
+    // ===== DATA LOADERS =====
+    async function loadAllData(){
+        if(!currentUser) return;
+        try{
+            if(dbReady){
+                const [h,l,j,g,f]=await Promise.all([
+                    supabaseClient.from('habits').select('*').eq('user_id',currentUser.id).order('created_at'),
+                    supabaseClient.from('habit_logs').select('*').eq('user_id',currentUser.id),
+                    supabaseClient.from('journal_entries').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false}),
+                    supabaseClient.from('goals').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false}),
+                    supabaseClient.from('focus_sessions').select('*').eq('user_id',currentUser.id).order('completed_at',{ascending:false})
+                ]);
+                habits=h.data||[]; habitLogs=l.data||[]; journalEntries=j.data||[]; goals=g.data||[]; focusSessions=f.data||[];
+            } else {
+                habits=lsGet(lsKey('habits'))||[];
+                habitLogs=lsGet(lsKey('habit_logs'))||[];
+                journalEntries=lsGet(lsKey('journal_entries'))||[];
+                goals=lsGet(lsKey('goals'))||[];
+                focusSessions=lsGet(lsKey('focus_sessions'))||[];
+            }
+        }catch(e){
+            console.error('Load error, falling back to local:',e);
+            habits=lsGet(lsKey('habits'))||[];
+            habitLogs=lsGet(lsKey('habit_logs'))||[];
+            journalEntries=lsGet(lsKey('journal_entries'))||[];
+            goals=lsGet(lsKey('goals'))||[];
+            focusSessions=lsGet(lsKey('focus_sessions'))||[];
+        }
+    }
+
+    function saveLocal(table,data){ lsSet(lsKey(table),data); }
+
+    // ===== NAVIGATION =====
+    function navigate(page){
+        document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+        const el=document.getElementById(page+'Page');
+        if(el) el.classList.add('active');
+        document.querySelectorAll('.nav-btn[data-page]').forEach(b=>{
+            b.classList.toggle('active-nav', b.dataset.page===page);
+        });
+        if(window.innerWidth<768) closeSidebar();
+        renderCurrentPage(page);
+    }
+
+    function renderCurrentPage(page){
+        try{
+            switch(page){
+                case 'dashboard': renderDashboard(); break;
+                case 'habits': renderHabits(); break;
+                case 'journal': renderJournal(); break;
+                case 'focus': renderFocus(); break;
+                case 'goals': renderGoals(); break;
+            }
+        }catch(e){ console.error('Render error:',e); }
+    }
+
+    function getActivePage(){
+        const a=document.querySelector('.page.active');
+        return a?a.id.replace('Page',''):'dashboard';
+    }
+
+    // ===== SIDEBAR =====
+    function toggleSidebar(){
+        document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('sidebarOverlay').classList.toggle('active');
+    }
+    function closeSidebar(){
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebarOverlay').classList.remove('active');
+    }
+
+    // ===== HELPERS =====
+    function todayStr(){ return new Date().toISOString().split('T')[0]; }
+    function dateStr(d){ return d.toISOString().split('T')[0]; }
+    function getGreeting(){ const h=new Date().getHours(); if(h<12) return 'Good morning'; if(h<17) return 'Good afternoon'; return 'Good evening'; }
+    function formatDate(d){ return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}); }
+    function getWeekDays(offset=0){
+        const now=new Date(); const day=now.getDay();
+        const monday=new Date(now); monday.setDate(now.getDate()-(day===0?6:day-1)+offset*7);
+        const days=[];
+        for(let i=0;i<7;i++){ const d=new Date(monday); d.setDate(monday.getDate()+i); days.push(d); }
+        return days;
+    }
+    function getStreak(habitId){
+        const logs=habitLogs.filter(l=>l.habit_id===habitId).map(l=>l.completed_at).sort().reverse();
+        if(!logs.length) return 0;
+        let streak=0; let check=new Date();
+        if(!logs.includes(todayStr())) check.setDate(check.getDate()-1);
+        for(let i=0;i<365;i++){
+            const ds=dateStr(check);
+            if(logs.includes(ds)){ streak++; check.setDate(check.getDate()-1); } else break;
+        }
+        return streak;
+    }
+    function isLogged(habitId,date){ return habitLogs.some(l=>l.habit_id===habitId && l.completed_at===dateStr(date)); }
+    function getInitials(name){ if(!name) return '?'; return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
+
+    // ===== RENDER: DASHBOARD =====
+    function renderDashboard(){
+        document.getElementById('greeting').textContent=getGreeting();
+        document.getElementById('dateDisplay').textContent=formatDate(new Date());
+        const today=todayStr();
+        const todayLogs=habitLogs.filter(l=>l.completed_at===today);
+        document.getElementById('statHabits').textContent=`${todayLogs.length}/${habits.length}`;
+        document.getElementById('statStreak').textContent=habits.length?Math.max(...habits.map(h=>getStreak(h.id)),0):0;
+        const todayFocus=focusSessions.filter(s=>s.completed_at&&s.completed_at.startsWith(today)).reduce((a,s)=>a+(s.duration_minutes||0),0);
+        document.getElementById('statFocus').textContent=todayFocus>=60?`${Math.floor(todayFocus/60)}h ${todayFocus%60}m`:`${todayFocus}m`;
+        document.getElementById('statJournal').textContent=journalEntries.length;
+
+        const dh=document.getElementById('dashHabits');
+        if(!habits.length){
+            dh.innerHTML='<p style="color:var(--text-muted);font-size:.85rem;text-align:center;padding:1.5rem 0">No habits yet. <a href="#" onclick="navigate(\'habits\');return false" style="color:var(--primary);font-weight:600">Create one</a></p>';
+        } else {
+            dh.innerHTML=habits.slice(0,5).map((h,i)=>{
+                const done=isLogged(h.id,new Date());
+                const streak=getStreak(h.id);
+                return `<div style="display:flex;align-items:center;gap:.75rem;padding:.5rem 0;${i<Math.min(4,habits.length-1)?'border-bottom:1px solid var(--primary-100)':''}">
+                    <div class="habit-check ${done?'checked':''}" onclick="toggleHabitDay('${h.id}','${todayStr()}')" style="${done?'background:'+h.color+';border-color:transparent':''}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+                    <div style="flex:1;min-width:0"><p style="font-size:.88rem;font-weight:600;color:${done?'var(--text-light)':'var(--text-dark)'};${done?'text-decoration:line-through':''}">${h.name}</p></div>
+                    ${streak>0?`<span class="streak-badge"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 23c-4.97 0-9-3.58-9-8 0-4.42 4.03-9.09 9-14 4.97 4.91 9 9.58 9 14 0 4.42-4.03 8-9 8z"/></svg>${streak}</span>`:''}
+                </div>`;
+            }).join('');
+        }
+
+        const dj=document.getElementById('dashJournal');
+        if(!journalEntries.length){
+            dj.innerHTML='<p style="color:var(--text-muted);font-size:.85rem;text-align:center;padding:1.5rem 0">No entries yet. <a href="#" onclick="navigate(\'journal\');return false" style="color:var(--primary);font-weight:600">Write one</a></p>';
+        } else {
+            dj.innerHTML=journalEntries.slice(0,3).map((e,i)=>{
+                const dt=new Date(e.created_at);
+                const mc=MOOD_COLORS[e.mood]||'#9ca3af';
+                return `<div class="journal-card card" style="padding:1rem;border-left-color:${mc};${i<Math.min(2,journalEntries.length-1)?'margin-bottom:.5rem':''}">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem">
+                        <span style="font-size:.72rem;font-weight:600;padding:.15rem .5rem;border-radius:9999px;background:${mc}15;color:${mc}">${MOOD_LABELS[e.mood]||e.mood}</span>
+                        <span style="font-size:.72rem;color:var(--text-light)">${dt.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>
+                    </div>
+                    <p style="font-size:.85rem;color:var(--text-body);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${e.entry}</p>
+                </div>`;
+            }).join('');
+        }
+    }
+
+    // ===== RENDER: HABITS =====
+    function renderHabits(){
+        renderWeekView();
+        const list=document.getElementById('habitsList');
+        const empty=document.getElementById('habitsEmpty');
+        if(!habits.length){ list.innerHTML=''; empty.style.display='block'; return; }
+        empty.style.display='none';
+        const today=todayStr();
+        list.innerHTML=habits.map(h=>{
+            const done=isLogged(h.id,new Date());
+            const streak=getStreak(h.id);
+            const totalDays=habitLogs.filter(l=>l.habit_id===h.id).length;
+            return `<div class="card fade-up" style="padding:1.25rem;display:flex;align-items:center;gap:1rem">
+                <div class="habit-check ${done?'checked':''}" onclick="toggleHabitDay('${h.id}','${todayStr()}')" style="${done?'background:'+h.color+';border-color:transparent':''}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+                <div style="flex:1;min-width:0">
+                    <p style="font-size:.95rem;font-weight:700;color:${done?'var(--text-light)':'var(--text-dark)'};${done?'text-decoration:line-through':''}">${h.name}</p>
+                    <p style="font-size:.75rem;color:var(--text-light);margin-top:.15rem">${totalDays} days completed</p>
+                </div>
+                ${streak>0?`<span class="streak-badge"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 23c-4.97 0-9-3.58-9-8 0-4.42 4.03-9.09 9-14 4.97 4.91 9 9.58 9 14 0 4.42-4.03 8-9 8z"/></svg>${streak}</span>`:''}
+                <div style="display:flex;gap:.35rem">
+                    <button onclick="editHabit('${h.id}')" style="width:32px;height:32px;border-radius:.5rem;border:1px solid var(--primary-100);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-light);transition:all .2s" onmouseover="this.style.borderColor='var(--primary)';this.style.color='var(--primary)'" onmouseout="this.style.borderColor='var(--primary-100)';this.style.color='var(--text-light)'"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
+                    <button onclick="deleteHabit('${h.id}')" style="width:32px;height:32px;border-radius:.5rem;border:1px solid var(--primary-100);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-light);transition:all .2s" onmouseover="this.style.borderColor='#dc2626';this.style.color='#dc2626'" onmouseout="this.style.borderColor='var(--primary-100)';this.style.color='var(--text-light)'"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function renderWeekView(){
+        const days=getWeekDays(weekOffset);
+        const today=todayStr();
+        const dayNames=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+        const start=days[0]; const end=days[6];
+        document.getElementById('weekLabel').textContent=`${start.toLocaleDateString('en-US',{month:'short',day:'numeric'})} — ${end.toLocaleDateString('en-US',{month:'short',day:'numeric'})}`;
+        if(!habits.length){ document.getElementById('weekView').innerHTML='<p style="text-align:center;color:var(--text-muted);font-size:.85rem;padding:1rem 0">Add habits to see your weekly view</p>'; return; }
+        let html=`<div style="display:grid;grid-template-columns:180px repeat(7,1fr);gap:.25rem;align-items:center;min-width:500px">`;
+        html+=`<div></div>`;
+        days.forEach((d,i)=>{
+            const isToday=dateStr(d)===today;
+            html+=`<div style="text-align:center;font-size:.7rem;font-weight:${isToday?'800':'600'};color:${isToday?'var(--primary)':'var(--text-muted)'};padding:.4rem 0">${dayNames[i]}<br><span style="font-size:.85rem">${d.getDate()}</span></div>`;
+        });
+        habits.forEach(h=>{
+            html+=`<div style="font-size:.82rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.35rem 0;color:var(--text-dark)">${h.name}</div>`;
+            days.forEach(d=>{
+                const logged=isLogged(h.id,d);
+                const isToday=dateStr(d)===today;
+                html+=`<div style="display:flex;justify-content:center;padding:.25rem 0"><div class="week-cell ${logged?'filled':''} ${isToday?'today':''}" style="${logged?'background:'+h.color:''}" onclick="toggleHabitDay('${h.id}','${dateStr(d)}')">${logged?'<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>':''}</div></div>`;
+            });
+        });
+        html+='</div>';
+        document.getElementById('weekView').innerHTML=html;
+    }
+
+    function shiftWeek(dir){ weekOffset+=dir; renderWeekView(); }
+
+    async function toggleHabitDay(habitId,ds){
+        const existing=habitLogs.find(l=>l.habit_id===habitId&&l.completed_at===ds);
+        if(existing){
+            habitLogs=habitLogs.filter(l=>l.id!==existing.id);
+            if(dbReady) await supabaseClient.from('habit_logs').delete().eq('id',existing.id);
+        } else {
+            const newLog=dbReady?(await supabaseClient.from('habit_logs').insert({habit_id:habitId,user_id:currentUser.id,completed_at:ds}).select()).data[0]:{id:Date.now().toString(),habit_id:habitId,user_id:currentUser?.id,completed_at:ds};
+            if(newLog) habitLogs.push(newLog);
+        }
+        saveLocal('habit_logs',habitLogs);
+        renderCurrentPage(getActivePage());
+    }
+
+    // ===== HABIT CRUD =====
+    function showHabitModal(id){
+        editingHabitId=id||null;
+        document.getElementById('habitModalTitle').textContent=id?'Edit Habit':'New Habit';
+        const h=id?habits.find(x=>x.id===id):null;
+        document.getElementById('habitNameInput').value=h?h.name:'';
+        selectedColor=h?h.color:'#db2777';
+        renderColorPicker();
+        openModal('habitModal');
+        setTimeout(()=>document.getElementById('habitNameInput').focus(),100);
+    }
+    function editHabit(id){ showHabitModal(id); }
+
+    function renderColorPicker(){
+        document.getElementById('colorPicker').innerHTML=HABIT_COLORS.map(c=>
+            `<div class="color-opt ${c===selectedColor?'selected':''}" style="background:${c}" onclick="selectedColor='${c}';renderColorPicker()"></div>`
+        ).join('');
+    }
+
+    async function saveHabit(){
+        const name=document.getElementById('habitNameInput').value.trim();
+        if(!name) return showToast('Please enter a habit name','error');
+        if(editingHabitId){
+            const idx=habits.findIndex(h=>h.id===editingHabitId);
+            habits[idx].name=name; habits[idx].color=selectedColor;
+            if(dbReady) await supabaseClient.from('habits').update({name,color:selectedColor}).eq('id',editingHabitId);
+        } else {
+            const newH=dbReady?(await supabaseClient.from('habits').insert({name,color:selectedColor,user_id:currentUser.id}).select()).data[0]:{id:Date.now().toString(),name,color:selectedColor,user_id:currentUser?.id,created_at:new Date().toISOString()};
+            if(newH) habits.push(newH);
+        }
+        saveLocal('habits',habits);
+        closeModal('habitModal');
+        document.getElementById('habitNameInput').value='';
+        showToast(editingHabitId?'Habit updated':'Habit created');
+        renderCurrentPage(getActivePage());
+    }
+
+    async function deleteHabit(id){
+        habits=habits.filter(h=>h.id!==id);
+        habitLogs=habitLogs.filter(l=>l.habit_id!==id);
+        if(dbReady){ await supabaseClient.from('habits').delete().eq('id',id); await supabaseClient.from('habit_logs').delete().eq('habit_id',id); }
+        saveLocal('habits',habits); saveLocal('habit_logs',habitLogs);
+        showToast('Habit deleted');
+        renderCurrentPage(getActivePage());
+    }
+
+    // ===== JOURNAL =====
+    function selectMood(mood){
+        selectedMood=mood;
+        document.querySelectorAll('.mood-btn').forEach(b=>{
+            const m=b.dataset.mood;
+            if(m===mood){ b.classList.add('selected'); b.style.background=MOOD_COLORS[m]; b.style.color='#fff'; b.style.borderColor='transparent'; }
+            else { b.classList.remove('selected'); b.style.background='#fff'; b.style.color=MOOD_COLORS[m]; b.style.borderColor=MOOD_COLORS[m]; }
+        });
+    }
+
+    async function saveJournalEntry(){
+        const entry=document.getElementById('journalInput').value.trim();
+        if(!entry) return showToast('Write something first','error');
+        const newEntry=dbReady?(await supabaseClient.from('journal_entries').insert({entry,mood:selectedMood,user_id:currentUser.id}).select()).data[0]:{id:Date.now().toString(),entry,mood:selectedMood,user_id:currentUser?.id,created_at:new Date().toISOString()};
+        if(newEntry) journalEntries.unshift(newEntry);
+        saveLocal('journal_entries',journalEntries);
+        document.getElementById('journalInput').value='';
+        selectedMood='okay'; selectMood('okay');
+        showToast('Journal entry saved');
+        renderJournal();
+    }
+
+    function renderJournal(){
+        const list=document.getElementById('journalList');
+        const empty=document.getElementById('journalEmpty');
+        if(!journalEntries.length){ list.innerHTML=''; empty.style.display='block'; return; }
+        empty.style.display='none';
+        list.innerHTML=journalEntries.map((e,i)=>{
+            const dt=new Date(e.created_at);
+            const mc=MOOD_COLORS[e.mood]||'#9ca3af';
+            return `<div class="card journal-card fade-up" style="padding:1.25rem;border-left-color:${mc};animation-delay:${i*0.05}s">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem">
+                    <span style="font-size:.72rem;font-weight:600;padding:.2rem .6rem;border-radius:9999px;background:${mc}15;color:${mc}">${MOOD_LABELS[e.mood]||e.mood}</span>
+                    <div style="display:flex;align-items:center;gap:.75rem">
+                        <span style="font-size:.78rem;color:var(--text-light)">${dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})} at ${dt.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</span>
+                        <button onclick="deleteJournal('${e.id}')" style="background:none;border:none;cursor:pointer;color:var(--primary-200);transition:color .2s" onmouseover="this.style.color='#dc2626'" onmouseout="this.style.color='var(--primary-200)'"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+                    </div>
+                </div>
+                <p style="font-size:.9rem;color:var(--text-body);line-height:1.65;white-space:pre-wrap">${e.entry}</p>
+            </div>`;
+        }).join('');
+    }
+
+    async function deleteJournal(id){
+        journalEntries=journalEntries.filter(e=>e.id!==id);
+        if(dbReady) await supabaseClient.from('journal_entries').delete().eq('id',id);
+        saveLocal('journal_entries',journalEntries);
+        showToast('Entry deleted');
+        renderJournal();
+    }
+
+    // ===== FOCUS TIMER =====
+    function setTimerDuration(min){
+        if(timerRunning) return;
+        timerDuration=min*60; timerRemaining=timerDuration;
+        updateTimerDisplay();
+        document.querySelectorAll('[id^="dur"]').forEach(b=>{
+            const isActive=b.id==='dur'+min;
+            b.style.cssText=`padding:.4rem .85rem;font-size:.78rem;cursor:pointer;transition:all .2s;font-family:Inter,sans-serif;border:1.5px solid var(--primary-200);border-radius:.6rem;background:${isActive?'var(--primary)':'transparent'};color:${isActive?'#fff':'var(--primary)'};font-weight:600`;
+        });
+    }
+
+    function updateTimerDisplay(){
+        const m=Math.floor(timerRemaining/60);
+        const s=timerRemaining%60;
+        document.getElementById('timerDisplay').textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        const progress=1-(timerRemaining/timerDuration);
+        const circumference=628.32;
+        document.getElementById('timerRing').style.strokeDashoffset=circumference*(1-progress);
+        if(progress>.75) document.getElementById('timerRing').style.stroke='#10b981';
+        else if(progress>.4) document.getElementById('timerRing').style.stroke='var(--primary-400)';
+        else document.getElementById('timerRing').style.stroke='var(--primary)';
+    }
+
+    function toggleTimer(){
+        if(timerRunning){
+            clearInterval(timerInterval); timerRunning=false;
+            document.getElementById('timerStartBtn').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>Resume';
+        } else {
+            timerRunning=true;
+            document.getElementById('timerStartBtn').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>Pause';
+            timerInterval=setInterval(async()=>{
+                timerRemaining--; updateTimerDisplay();
+                if(timerRemaining<=0){
+                    clearInterval(timerInterval); timerRunning=false;
+                    document.getElementById('timerStartBtn').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>Start';
+                    const task=document.getElementById('focusTask').value.trim()||'Focus session';
+                    const mins=Math.round(timerDuration/60);
+                    const newSession=dbReady?(await supabaseClient.from('focus_sessions').insert({duration_minutes:mins,task,user_id:currentUser.id}).select()).data[0]:{id:Date.now().toString(),duration_minutes:mins,task,user_id:currentUser?.id,completed_at:new Date().toISOString()};
+                    if(newSession) focusSessions.unshift(newSession);
+                    saveLocal('focus_sessions',focusSessions);
+                    showToast(`Great work! ${mins} minute session completed.`);
+                    timerRemaining=timerDuration; updateTimerDisplay(); renderFocus();
+                    try{ new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdH2LkYyHfXR3goqNiYN3dXZ/iI2KhHd1d36IjIqEd3V3fomMiYR3dXd/io2JhHd1d3+KjYmEd3V3f4qNiYR3dXd/io2JhA==').play(); }catch(e){}
+                }
+            },1000);
+        }
+    }
+
+    function resetTimer(){
+        clearInterval(timerInterval); timerRunning=false;
+        timerRemaining=timerDuration; updateTimerDisplay();
+        document.getElementById('timerStartBtn').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>Start';
+    }
+
+    function renderFocus(){
+        updateTimerDisplay();
+        const today=todayStr();
+        const todaySess=focusSessions.filter(s=>s.completed_at&&s.completed_at.startsWith(today));
+        const totalMins=focusSessions.reduce((a,s)=>a+(s.duration_minutes||0),0);
+        document.getElementById('totalFocusTime').textContent=totalMins>=60?`${Math.floor(totalMins/60)}h ${totalMins%60}m`:`${totalMins}m`;
+        document.getElementById('totalSessions').textContent=`${focusSessions.length} sessions completed`;
+        const ts=document.getElementById('todaySessions');
+        const se=document.getElementById('sessionsEmpty');
+        if(!todaySess.length){ ts.innerHTML=''; se.style.display='block'; return; }
+        se.style.display='none';
+        ts.innerHTML=todaySess.map(s=>{
+            const dt=new Date(s.completed_at);
+            return `<div style="display:flex;align-items:center;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--primary-100)">
+                <div style="width:32px;height:32px;border-radius:.5rem;background:#ecfdf5;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+                <div style="flex:1;min-width:0"><p style="font-size:.85rem;font-weight:600;color:var(--text-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.task||'Focus session'}</p><p style="font-size:.72rem;color:var(--text-light)">${dt.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</p></div>
+                <span style="font-size:.82rem;font-weight:700;color:var(--primary)">${s.duration_minutes}m</span>
+            </div>`;
+        }).join('');
+    }
+
+    // ===== GOALS =====
+    function showGoalModal(){ openModal('goalModal'); setTimeout(()=>document.getElementById('goalTitleInput').focus(),100); }
+
+    async function saveGoal(){
+        const title=document.getElementById('goalTitleInput').value.trim();
+        if(!title) return showToast('Please enter a goal title','error');
+        const desc=document.getElementById('goalDescInput').value.trim();
+        const date=document.getElementById('goalDateInput').value||null;
+        const newGoal=dbReady?(await supabaseClient.from('goals').insert({title,description:desc,target_date:date,user_id:currentUser.id}).select()).data[0]:{id:Date.now().toString(),title,description:desc,target_date:date,progress:0,status:'active',user_id:currentUser?.id,created_at:new Date().toISOString()};
+        if(newGoal) goals.unshift(newGoal);
+        saveLocal('goals',goals);
+        closeModal('goalModal');
+        document.getElementById('goalTitleInput').value='';
+        document.getElementById('goalDescInput').value='';
+        document.getElementById('goalDateInput').value='';
+        showToast('Goal created');
+        renderGoals();
+    }
+
+    async function updateGoalProgress(id,delta){
+        const g=goals.find(x=>x.id===id);
+        if(!g) return;
+        g.progress=Math.max(0,Math.min(100,g.progress+delta));
+        if(g.progress>=100) g.status='completed';
+        if(dbReady) await supabaseClient.from('goals').update({progress:g.progress,status:g.status}).eq('id',id);
+        saveLocal('goals',goals);
+        if(g.progress>=100) showToast('Goal completed! Amazing!');
+        renderGoals();
+    }
+
+    async function deleteGoal(id){
+        goals=goals.filter(g=>g.id!==id);
+        if(dbReady) await supabaseClient.from('goals').delete().eq('id',id);
+        saveLocal('goals',goals);
+        showToast('Goal deleted');
+        renderGoals();
+    }
+
+    function renderGoals(){
+        const list=document.getElementById('goalsList');
+        const empty=document.getElementById('goalsEmpty');
+        if(!goals.length){ list.innerHTML=''; empty.style.display='block'; return; }
+        empty.style.display='none';
+        list.innerHTML=goals.map((g,i)=>{
+            const isComplete=g.status==='completed'||g.progress>=100;
+            const daysLeft=g.target_date?Math.ceil((new Date(g.target_date)-new Date())/(1000*60*60*24)):null;
+            return `<div class="card fade-up" style="padding:1.5rem;${isComplete?'opacity:.7':''};animation-delay:${i*0.05}s">
+                <div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:.75rem">
+                    <h3 style="font-size:1rem;font-weight:700;color:${isComplete?'var(--text-light)':'var(--text-dark)'};${isComplete?'text-decoration:line-through':''}">${g.title}</h3>
+                    <button onclick="deleteGoal('${g.id}')" style="background:none;border:none;cursor:pointer;color:var(--primary-200);transition:color .2s;flex-shrink:0;margin-left:.5rem" onmouseover="this.style.color='#dc2626'" onmouseout="this.style.color='var(--primary-200)'"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+                </div>
+                ${g.description?`<p style="font-size:.82rem;color:var(--text-muted);margin-bottom:.75rem;line-height:1.5">${g.description}</p>`:''}
+                <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem">
+                    <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:${g.progress}%;${isComplete?'background:linear-gradient(90deg,#10b981,#34d399)':''}"></div></div>
+                    <span style="font-size:.82rem;font-weight:700;min-width:36px;text-align:right;color:${isComplete?'#10b981':'var(--text-dark)'}">${g.progress}%</span>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between">
+                    <div style="display:flex;gap:.35rem">
+                        ${daysLeft!==null?`<span style="font-size:.72rem;font-weight:600;color:${daysLeft<0?'#dc2626':daysLeft<=7?'#ea580c':'var(--text-light)'}">${daysLeft<0?'Overdue':daysLeft===0?'Due today':daysLeft+' days left'}</span>`:''}
+                    </div>
+                    <div style="display:flex;gap:.35rem">
+                        <button onclick="updateGoalProgress('${g.id}',-10)" class="btn-outline" style="padding:.3rem .6rem;font-size:.75rem">-10%</button>
+                        <button onclick="updateGoalProgress('${g.id}',10)" class="btn-outline" style="padding:.3rem .6rem;font-size:.75rem">+10%</button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // ===== AI CHAT =====
+    const AI_RESPONSES = {
+        habit: ["Start small — pick just ONE habit and do it for 5 minutes a day. Consistency beats intensity every time.","Try 'habit stacking': attach your new habit to something you already do. E.g., 'After I brush my teeth, I will meditate for 2 minutes.'","Don't break the chain twice. Missing one day is fine — missing two starts a new pattern of avoidance.","Make the habit ridiculously easy to start. Want to exercise? Just put on your workout clothes. That's step one.","Track your habits visually — like the weekly view in Epsilon Ascend. Seeing a chain of checkmarks is incredibly motivating."],
+        motivation: ["Remember why you started. Write down your 'why' and put it somewhere you'll see it daily.","You don't need motivation — you need a system. Motivation comes and goes, but habits run on autopilot.","Progress isn't always visible day-to-day. Look back at where you were a month ago — you've come further than you think.","The 2-minute rule: if something takes less than 2 minutes, do it now. It builds momentum for bigger tasks.","Be kind to yourself. Self-criticism doesn't drive change — self-compassion does."],
+        focus: ["Try the Pomodoro technique: 25 minutes of deep focus, then a 5-minute break. It's right here in the Focus tab!","Remove distractions before you start. Put your phone in another room, close unnecessary tabs.","Start your focus session by writing down exactly what you'll accomplish. Clarity drives focus.","Your brain can't multitask — it just switches fast. Pick ONE thing and give it your full attention.","The best focus time varies by person. Experiment with 15, 25, 45, or 60-minute sessions to find your sweet spot."],
+        journal: ["Journaling isn't about writing perfectly — it's about thinking clearly. Even 3 sentences count.","Try the '3-2-1' method: 3 things I'm grateful for, 2 things I learned, 1 thing I'll do differently.","Write in the morning to set intentions, or at night to reflect. Both are powerful — pick what fits you.","Don't filter yourself. Your journal is for you, not an audience. Be honest.","Tracking your mood alongside journal entries helps you spot patterns you'd never notice otherwise."],
+        default: ["That's a great thought! Building self-awareness is the first step to growth.","I'm here to help with habits, focus, goals, and journaling. What would you like to work on?","Small daily improvements lead to remarkable long-term results. You're already on the right track by being here.","Remember: you don't have to be perfect. You just have to be consistent.","What's one thing you could do today that your future self would thank you for?"]
+    };
+
+    function toggleAIChat(){
+        document.getElementById('aiChat').classList.toggle('open');
+        document.getElementById('aiFab').classList.toggle('active');
+    }
+
+    function aiSend(preset){
+        const input=document.getElementById('aiInput');
+        const text=preset||input.value.trim();
+        if(!text) return;
+        input.value='';
+        const msgs=document.getElementById('aiMessages');
+        msgs.innerHTML+=`<div class="ai-msg user"><div class="msg-bubble">${text}</div></div>`;
+        msgs.scrollTop=msgs.scrollHeight;
+        document.getElementById('aiSuggestions').style.display='none';
+        msgs.innerHTML+=`<div class="ai-msg assistant" id="aiTyping"><div class="msg-bubble"><div class="ai-typing"><span></span><span></span><span></span></div></div></div>`;
+        msgs.scrollTop=msgs.scrollHeight;
+        setTimeout(()=>{
+            const typing=document.getElementById('aiTyping');
+            if(typing) typing.remove();
+            const lower=text.toLowerCase();
+            let category='default';
+            if(lower.includes('habit')||lower.includes('routine')||lower.includes('streak')||lower.includes('consistent')) category='habit';
+            else if(lower.includes('motiv')||lower.includes('tired')||lower.includes('unmotivat')||lower.includes('lazy')||lower.includes('give up')||lower.includes('hard')) category='motivation';
+            else if(lower.includes('focus')||lower.includes('concentrat')||lower.includes('distract')||lower.includes('pomodoro')||lower.includes('timer')||lower.includes('deep work')) category='focus';
+            else if(lower.includes('journal')||lower.includes('write')||lower.includes('mood')||lower.includes('reflect')||lower.includes('grateful')) category='journal';
+            const responses=AI_RESPONSES[category];
+            const reply=responses[Math.floor(Math.random()*responses.length)];
+            msgs.innerHTML+=`<div class="ai-msg assistant"><div class="msg-bubble">${reply}</div></div>`;
+            msgs.scrollTop=msgs.scrollHeight;
+        },1200+Math.random()*800);
+    }
+
+    // ===== SETUP MODAL =====
+    function showSetupModal(){
+        document.getElementById('sqlCode').textContent=SETUP_SQL;
+        openModal('setupModal');
+    }
+    function copySQL(){ navigator.clipboard.writeText(SETUP_SQL).then(()=>showToast('SQL copied to clipboard!')); }
+
+    const SETUP_SQL = `-- ===== EPSILON ASCEND - DATABASE SETUP =====
+-- Run this in your Supabase SQL Editor
+
+CREATE TABLE IF NOT EXISTS profiles (
+  id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
+  username TEXT UNIQUE,
+  full_name TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS habits (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  name TEXT NOT NULL,
+  icon TEXT DEFAULT 'circle',
+  color TEXT DEFAULT '#db2777',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS habit_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  habit_id UUID REFERENCES habits(id) ON DELETE CASCADE NOT NULL,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  completed_at DATE NOT NULL,
+  UNIQUE(habit_id, completed_at)
+);
+
+CREATE TABLE IF NOT EXISTS journal_entries (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  entry TEXT NOT NULL,
+  mood TEXT DEFAULT 'okay',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS goals (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  progress INTEGER DEFAULT 0,
+  target_date DATE,
+  status TEXT DEFAULT 'active',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS focus_sessions (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  duration_minutes INTEGER NOT NULL,
+  task TEXT,
+  completed_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE habits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE habit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE journal_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE goals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE focus_sessions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "own_profile" ON profiles FOR ALL USING (auth.uid() = id);
+CREATE POLICY "own_habits" ON habits FOR ALL USING (auth.uid() = user_id);
+CREATE POLICY "own_logs" ON habit_logs FOR ALL USING (auth.uid() = user_id);
+CREATE POLICY "own_journal" ON journal_entries FOR ALL USING (auth.uid() = user_id);
+CREATE POLICY "own_goals" ON goals FOR ALL USING (auth.uid() = user_id);
+CREATE POLICY "own_focus" ON focus_sessions FOR ALL USING (auth.uid() = user_id);
+
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER AS $$ BEGIN
+  INSERT INTO profiles (id, full_name) VALUES (NEW.id, COALESCE(NEW.raw_user_meta_data->>'full_name', ''));
+  RETURN NEW;
+END;
+ $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user();`;
+
+    // ===== INIT =====
+    async function init(){
+        lucide.createIcons();
+
+        // Check existing session
+        const {data:{session}} = await supabaseClient.auth.getSession();
+        if(session && session.user){
+            currentUser = session.user;
+            await enterApp();
+        }
+
+        // Listen for auth changes
+        supabaseClient.auth.onAuthStateChange(async(event, session) => {
+            if(event === 'SIGNED_IN' && session){
+                currentUser = session.user;
+                await enterApp();
+            }
+            if(event === 'SIGNED_OUT'){
+                currentUser = null;
+                document.getElementById('authPage').classList.add('active');
+                document.getElementById('appWrapper').classList.remove('visible');
+                document.getElementById('aiFab').style.display = 'none';
+                document.getElementById('loadingScreen').classList.remove('active');
+            }
+        });
+    }
+
+    async function enterApp(){
+        // Show loading
+        document.getElementById('authPage').classList.remove('active');
+        document.getElementById('loadingScreen').classList.add('active');
+
+        try {
+            // Update sidebar user info
+            const meta = currentUser.user_metadata || {};
+            const name = meta.full_name || currentUser.email?.split('@')[0] || 'User';
+            document.getElementById('sidebarName').textContent = name;
+            document.getElementById('sidebarEmail').textContent = currentUser.email;
+            document.getElementById('sidebarAvatar').textContent = getInitials(name);
+
+            // Check DB and load data
+            await checkDB();
+            await loadAllData();
+
+            // Hide loading, show app
+            document.getElementById('loadingScreen').classList.remove('active');
+            document.getElementById('appWrapper').classList.add('visible');
+            document.getElementById('aiFab').style.display = 'flex';
+
+            // Ensure dashboard is active
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('dashboardPage').classList.add('active');
+            document.querySelectorAll('.nav-btn[data-page]').forEach(b => {
+                b.classList.toggle('active-nav', b.dataset.page === 'dashboard');
+            });
+
+            // Render
+            renderDashboard();
+            lucide.createIcons();
+
+            // Responsive grid fix
+            handleResize();
+
+        } catch(e) {
+            console.error('enterApp error:', e);
+            // Even on error, show the app
+            document.getElementById('loadingScreen').classList.remove('active');
+            document.getElementById('appWrapper').classList.add('visible');
+            document.getElementById('aiFab').style.display = 'flex';
+            document.getElementById('dashboardPage').classList.add('active');
+            renderDashboard();
+            lucide.createIcons();
+        }
+    }
+
+    // Responsive grid fix
+    function handleResize(){
+        const dg = document.getElementById('dashGrid');
+        const fg = document.getElementById('focusGrid');
+        if(dg) dg.style.gridTemplateColumns = window.innerWidth < 768 ? '1fr' : '1fr 1fr';
+        if(fg) fg.style.gridTemplateColumns = window.innerWidth < 768 ? '1fr' : '1fr 1fr';
+    }
+    window.addEventListener('resize', handleResize);
+
+    // Close modals on overlay click
+    document.querySelectorAll('.modal-overlay').forEach(m => {
+        m.addEventListener('click', e => { if(e.target === m) m.classList.remove('active'); });
+    });
+
+    // Enter key on auth forms
+    document.getElementById('loginPassword').addEventListener('keydown', e => { if(e.key === 'Enter') handleLogin(); });
+    document.getElementById('signupPassword').addEventListener('keydown', e => { if(e.key === 'Enter') handleSignup(); });
+
+    init();
+    </script>
+</body>
+</html>
